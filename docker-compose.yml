@@ -1,0 +1,194 @@
+version: '3.8'
+services:
+
+  consul:
+    image: consul:1.15
+    ports:
+      - "8500:8500"
+    command: agent -server -ui -node=consul -bootstrap-expect=1 -client=0.0.0.0
+    networks:
+      - ecommerce-network
+
+    # ------------
+    # API Gateway
+    # ------------
+    api-gatewway:
+      build: ./api-Gateway
+      ports:
+        - "8080:8080"
+      environment:
+        - CONSUL_URL=http://consul:8500
+      depends_on:
+        - consul
+      networks:
+        - ecommerce-network
+
+    # ----------
+    # Auth service
+    # ------------
+    auth-service:
+      build: ./services/auth-service
+      environment:
+        - DATABASE_URL=postgresql://postgres:1234@postgres:5432/ecommerce
+        - REDIS_URL=redis://redis:6379
+        - RABBITMQ_URL=amqp://rabbitmq:5672
+        - CONSUL_URL=http://consul:8500
+        - JWT_SECRET= ""
+        - JWT_REFRESH_SECRET=""
+        - SERVICE_NAME=auth-service
+        - SERVICE_PORT=3000
+      depends_on:
+        - consul
+        - postgres
+        - redis
+        - rabbitmq
+      networks:
+        - ecommerce-network
+
+    # ----------
+    # Product service
+    # ------------
+    product-service:
+      build: ./services/product-service
+      environment:
+        - DATABASE_URL=postgresql://postgres:1234@postgres:5432/ecommerce
+        - REDIS_URL=redis://redis:6379
+        - RABBITMQ_URL=amqp://rabbitmq:5672
+        - CONSUL_URL=http://consul:8500
+        - SERVICE_NAME=product-service
+        - SERVICE_PORT=3001
+      deploy:
+        replicas: 3
+      depends_on:
+        - consul
+        - postgres
+        - redis
+        - rabbitmq
+      networks:
+        - ecommerce-network
+
+    # ----------
+    # Inventory service
+    # ------------
+    inventory-service:
+      build: ./services/inventory-service
+      environment:
+        - DATABASE_URL=postgresql://postgres:1234@postgres:5432/ecommerce
+        - REDIS_URL=redis://redis:6379
+        - RABBITMQ_URL=amqp://rabbitmq:5672
+        - CONSUL_URL=http://consul:8500
+        - SERVICE_NAME=inventory-service
+        - SERVICE_PORT=3004
+      depends_on:
+        - consul
+        - postgres
+        - redis
+        - rabbitmq
+      networks:
+        - ecommerce-network
+
+    # ----------
+    # Order service
+    # ------------
+    order-service:
+      build: ./services/order-service
+      environment:
+        - DATABASE_URL=postgresql://postgres:1234@postgres:5432/ecommerce
+        - REDIS_URL=redis://redis:6379
+        - RABBITMQ_URL=amqp://rabbitmq:5672
+        - CONSUL_URL=http://consul:8500
+        - SERVICE_NAME=order-service
+        - SERVICE_PORT=3005
+      depends_on:
+        - consul
+        - postgres
+        - redis
+        - rabbitmq
+      networks:
+        - ecommerce-network
+
+    # ----------
+    # Payment service
+    # ------------
+    payment-service:
+      build: ./services/payment-service
+      environment:
+        - DATABASE_URL=postgresql://postgres:1234@postgres:5432/ecommerce
+        - REDIS_URL=redis://redis:6379
+        - RABBITMQ_URL=amqp://rabbitmq:5672
+        - CONSUL_URL=http://consul:8500
+        - SERVICE_NAME=payment-service
+        - SERVICE_PORT=3006
+      depends_on:
+        - consul
+        - postgres
+        - redis
+        - rabbitmq
+      networks:
+        - ecommerce-network
+
+    # ----------
+    # Cart service
+    # ------------
+    cart-service:
+      build: ./services/cart-service
+      environment:
+        - DATABASE_URL=postgresql://postgres:1234@postgres:5432/ecommerce
+        - REDIS_URL=redis://redis:6379
+        - RABBITMQ_URL=amqp://rabbitmq:5672
+        - CONSUL_URL=http://consul:8500
+        - SERVICE_NAME=cart-service
+        - SERVICE_PORT=3007
+      depends_on:
+        - consul
+        - postgres
+        - redis
+        - rabbitmq
+      networks:
+        - ecommerce-network
+
+    # ---------
+    # PostgreSQL
+    # ---------
+
+    postgres:
+      image: postgres:15
+      environment:
+        - POSTGRES_USER=postgres
+        - POSTGRES_PASSWORD=1234
+        - POSTGRES_DB=ecommerce
+      ports:
+        - "5432:5432"
+      volumes:
+        - postgres_data:/var/lib/postgresql/DATABASE_URL
+      networks:
+        - ecommerce-network
+
+    # -----------
+    # REDIS
+    # --------
+    redis:
+      image: redis:7-alpine
+      ports:
+        - "6379:6379"
+      networks:
+        - ecommerce-network
+
+    # ----------
+    # RabbitMQ
+    # --------
+    rabbitmq:
+      image: rabbitmq:3-management
+      environment:
+        - RABBITMQ_DEFAULT_USER=guest
+        - RABBITMQ_DEFAULT_PASS=guest
+      ports:
+        - "5672:5673"
+        - "15672:15672"
+
+volumes:
+  postgres_data:
+
+networks:
+  ecommerce-network:
+    driver: bridge
